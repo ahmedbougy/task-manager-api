@@ -51,3 +51,27 @@ class Task(db.Model):
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'user_id': self.user_id,
         }
+
+class RefreshToken(db.Model):
+    __tablename__ = 'refresh_tokens'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    revoked_at = db.Column(db.DateTime(timezone=True), nullable=True) #— (NULL = نشط)
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False
+        )
+    
+    user = db.relationship('User', backref=db.backref('refresh_tokens', lazy=True))
+
+    def is_valid(self):
+        now = datetime.now(timezone.utc)
+        expires_at = self.expires_at
+        if expires_at.tzinfo is None :
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+
+        return self.revoked_at is None and expires_at > now
