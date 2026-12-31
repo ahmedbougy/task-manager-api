@@ -8,6 +8,42 @@ task_bp = Blueprint("tasks", __name__, url_prefix="/api")
 @jwt_required()
 @limiter.limit("20 per minute")
 def create_task():
+    """
+    Create a new task.
+    ---
+    security:
+      - Bearer: []
+    parameters:
+      - name: body
+        in: body
+        required: true
+        schema:
+          type: object
+          required:
+            - title
+          properties:
+            title:
+              type: string
+              example: "شراء الحليب"
+            description:
+              type: string
+              example: "من السوبرماركت"
+            completed:
+              type: boolean
+              example: false
+    responses:
+      201:
+        description: Task created successfully
+      400:
+        description: Invalid input (missing title)
+      401:
+        description: Missing or invalid access token
+      409:
+        description: Task already exists
+      429:
+        description: Too many requests
+    """
+
     user_id = int(get_jwt_identity())
     data = request.get_json(silent=True) or {}
     if not data:
@@ -42,6 +78,19 @@ def create_task():
 @task_bp.route('/tasks', methods=["GET"])
 @jwt_required()
 def get_tasks():
+    """
+    List all tasks for the current user.
+    ---
+    security:
+      - Bearer: []
+    responses:
+      200:
+        description: List of user's tasks with count
+      401:
+        description: Missing or invalid access token
+    """
+
+
     user_id = int(get_jwt_identity())
     tasks = Task.query.filter_by(user_id=user_id).all()
     if not tasks :
@@ -55,6 +104,26 @@ def get_tasks():
 @task_bp.route('/tasks/<int:task_id>', methods=["GET"])
 @jwt_required()
 def get_task(task_id):
+    """
+    Get a single task by ID.
+    ---
+    security:
+      - Bearer: []
+    parameters:
+      - name: task_id
+        in: path
+        required: true
+        type: integer
+        example: 1
+    responses:
+      200:
+        description: Task details
+      401:
+        description: Missing or invalid access token
+      404:
+        description: Task not found or not owned by user
+    """
+
     user_id = int(get_jwt_identity())
     task = Task.query.filter_by(id=task_id).first()
     if not task or task.user_id != user_id :
@@ -67,6 +136,43 @@ def get_task(task_id):
 @task_bp.route('/tasks/<int:task_id>', methods=['PUT'])
 @jwt_required()
 def update_task(task_id):
+    """
+    Update a task by ID (partial update).
+    ---
+    security:
+      - Bearer: []
+    parameters:
+      - name: task_id
+        in: path
+        required: true
+        type: integer
+        example: 1
+      - name: body
+        in: body
+        required: true
+        schema:
+          type: object
+          properties:
+            title:
+              type: string
+              example: "عنوان جديد"
+            description:
+              type: string
+              example: "وصف جديد"
+            completed:
+              type: boolean
+              example: true
+    responses:
+      200:
+        description: Task updated
+      400:
+        description: Title cannot be empty
+      401:
+        description: Missing or invalid access token
+      404:
+        description: Task not found or not owned by user
+    """
+
     user_id = int(get_jwt_identity())
     task = Task.query.filter_by(id=task_id).first()
 
@@ -91,11 +197,31 @@ def update_task(task_id):
     return jsonify({
         "message": "Task updated",
         "task": task.to_dict()
-    })
+    }), 200
 
 @task_bp.route('/tasks/<int:task_id>', methods=['DELETE'])
 @jwt_required()
 def delete_task(task_id):
+    """
+    Delete a task by ID.
+    ---
+    security:
+      - Bearer: []
+    parameters:
+      - name: task_id
+        in: path
+        required: true
+        type: integer
+        example: 1
+    responses:
+      200:
+        description: Task deleted
+      401:
+        description: Missing or invalid access token
+      404:
+        description: Task not found or not owned by user
+    """
+
     user_id = int(get_jwt_identity())
     task = Task.query.filter_by(id=task_id).first()
 

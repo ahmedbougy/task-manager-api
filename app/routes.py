@@ -29,6 +29,37 @@ def create_refresh_token(user_id, family_id=None):
 auth_bp = Blueprint('auth',__name__, url_prefix='/api/auth')
 @auth_bp.route('/register', methods=['POST'])
 def register():
+    """
+    Register a new user.
+    ---
+    tags:
+      - Auth
+    parameters:
+      - name: body
+        in: body
+        required: true
+        schema:
+          type: object
+          required:
+            - email
+            - password
+          properties:
+            email:
+              type: string
+              example: "test@example.com"
+            password:
+              type: string
+              example: "secret123"
+    responses:
+      201:
+        description: User created successfully
+      400:
+        description: Invalid input (missing/invalid email or password)
+      409:
+        description: Email already exists
+      429:
+        description: Too many requests
+    """
     data = request.get_json(silent=True) or {}
     if not data.get('email') or not data.get('password') :
         return jsonify({'error':'there is no data'}), 400 
@@ -54,6 +85,31 @@ def register():
 @auth_bp.route('/login', methods=['POST'])
 @limiter.limit("5 per minute")
 def login():
+    """
+    Login and get access + refresh tokens.
+    ---
+    parameters:
+      - name: body
+        in: body
+        required: true
+        schema:
+          type: object
+          properties:
+            email:
+              type: string
+              example: "test@example.com"
+            password:
+              type: string
+              example: "secret123"
+    responses:
+      200:
+        description: Login successful (returns access_token, refresh_token, user)
+      400:
+        description: Missing email or password
+      401:
+        description: Invalid credentials
+    """
+
     data = request.get_json(silent=True) or {}
     if not data.get('email') or not data.get('password'):
         return jsonify({"error": "Email and password are required"}), 400
@@ -77,6 +133,28 @@ def login():
 @auth_bp.route('/refresh', methods=['POST'])
 @limiter.limit("20 per minute")
 def refresh():
+    """
+    Refresh access token using a refresh token.
+    ---
+    parameters:
+      - name: body
+        in: body
+        required: true
+        schema:
+          type: object
+          properties:
+            refresh_token:
+              type: string
+              example: "your_refresh_token_here"
+    responses:
+      200:
+        description: New access_token + refresh_token (rotation)
+      400:
+        description: Refresh token required
+      401:
+        description: Invalid, expired, or reuse detected
+    """
+
     data = request.get_json(silent=True) or {}
     raw_token = data.get("refresh_token")
     if not raw_token:
@@ -111,6 +189,28 @@ def refresh():
     
 @auth_bp.route("/logout", methods=['POST'])
 def logout():
+    """
+    Logout — revoke a refresh token.
+    ---
+    parameters:
+      - name: body
+        in: body
+        required: true
+        schema:
+          type: object
+          properties:
+            refresh_token:
+              type: string
+              example: "your_refresh_token_here"
+    responses:
+      200:
+        description: Logged out successfully
+      400:
+        description: Refresh token required
+      401:
+        description: Invalid refresh token
+    """
+
     data = request.get_json(silent=True) or {}
     raw_token = data.get("refresh_token")
     if not raw_token:
