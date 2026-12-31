@@ -155,3 +155,12 @@ def test_delete_task_other_user(auth_client, auth_client2):
 
     response_2 = auth_client2.delete(f'/api/tasks/{task_id}')
     assert response_2.status_code == 404
+
+def test_create_tasks_more_than_20_in_minute(auth_client):
+    for i in range(0, 21):
+        response = auth_client.post('/api/tasks', json={
+            'title': f' {i}مهمة اختبار',
+            'description': 'وصف',
+            'completed': False
+        })
+    assert response.status_code == 429

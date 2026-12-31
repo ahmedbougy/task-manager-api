@@ -1,4 +1,4 @@
-from app.models import User, Task
+from app.models import User
 
 def test_register(client, app):
     response =  client.post("/api/auth/register", json={
@@ -221,3 +221,14 @@ def test_refresh_reuse_detection(client):
     
     assert response_3.status_code == 401
 
+def test_login_more_than_5_in_minute(client):
+    for i in range(0,6):
+        client.post("/api/auth/register", json={
+                'email':f'test{i}@gmail.com',
+                'password':'testpassword'
+        })
+        response = client.post("/api/auth/login", json={
+            'email':f'{i}test@gmail.com',
+            'password':'testpassword'
+        })
+    assert response.status_code == 429

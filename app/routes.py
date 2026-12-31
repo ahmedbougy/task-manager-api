@@ -1,4 +1,4 @@
-from .extensions import db
+from .extensions import db, limiter
 from .models import User, RefreshToken
 from flask import request, jsonify
 from flask_jwt_extended import create_access_token
@@ -52,7 +52,7 @@ def register():
     }), 201
 
 @auth_bp.route('/login', methods=['POST'])
-
+@limiter.limit("5 per minute")
 def login():
     data = request.get_json(silent=True) or {}
     if not data.get('email') or not data.get('password'):
@@ -75,6 +75,7 @@ def login():
     }), 200
     
 @auth_bp.route('/refresh', methods=['POST'])
+@limiter.limit("20 per minute")
 def refresh():
     data = request.get_json(silent=True) or {}
     raw_token = data.get("refresh_token")

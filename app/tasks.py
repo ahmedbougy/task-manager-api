@@ -1,11 +1,12 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from .models import Task, User
-from .extensions import db
+from .models import Task
+from .extensions import db, limiter
 
 task_bp = Blueprint("tasks", __name__, url_prefix="/api")
 @task_bp.route('/tasks', methods=["POST"])
 @jwt_required()
+@limiter.limit("20 per minute")
 def create_task():
     user_id = int(get_jwt_identity())
     data = request.get_json(silent=True) or {}
