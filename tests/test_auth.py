@@ -141,3 +141,83 @@ def test_logout_success(client):
 def test_logout_invalid_token(auth_client):
     response = auth_client.post("/api/auth/logout", json={"refresh_token": "dsqjhksqdhksqdJKSQJDHKSQK"}) #wrong
     assert response.status_code == 401
+
+def test_refresh_returns_new_refresh_token(client):
+    client.post("/api/auth/register", json={
+            'email':'test@gmail.com',
+            'password':'testpassword'
+    })
+    response = client.post("/api/auth/login", json={
+        'email':'test@gmail.com',
+        'password':'testpassword'
+    })
+    assert response.status_code == 200
+
+    data = response.get_json()
+    old_refresh_token = data.get("refresh_token")
+
+    response_2 = client.post("/api/auth/refresh", json={
+        "refresh_token":old_refresh_token
+    })
+    assert response_2.status_code == 200
+    data = response_2.get_json()
+    new_refresh_token = data.get("refresh_token")
+    assert new_refresh_token != old_refresh_token
+
+def test_refresh_old_token_revoked(client):
+    client.post("/api/auth/register", json={
+            'email':'test@gmail.com',
+            'password':'testpassword'
+    })
+    response = client.post("/api/auth/login", json={
+        'email':'test@gmail.com',
+        'password':'testpassword'
+    })
+    assert response.status_code == 200
+
+    data = response.get_json()
+    old_refresh_token = data.get("refresh_token")
+
+    response_1 = client.post("/api/auth/refresh", json={
+        "refresh_token":old_refresh_token
+    })
+    assert response_1.status_code == 200
+
+    response_2 = client.post("/api/auth/refresh", json={
+            "refresh_token":old_refresh_token
+        })
+    assert response_2.status_code == 401
+
+def test_refresh_reuse_detection(client):
+    client.post("/api/auth/register", json={
+            'email':'test@gmail.com',
+            'password':'testpassword'
+    })
+    response = client.post("/api/auth/login", json={
+        'email':'test@gmail.com',
+        'password':'testpassword'
+    })
+    assert response.status_code == 200
+
+    data = response.get_json()
+    old_refresh_token = data.get("refresh_token")
+
+    response_1 = client.post("/api/auth/refresh", json={
+        "refresh_token":old_refresh_token
+    })
+    assert response_1.status_code == 200
+
+    data = response_1.get_json()
+    new_refresh_token = data.get("refresh_token")
+
+    response_2 = client.post("/api/auth/refresh", json={
+            "refresh_token":old_refresh_token
+        })
+    assert response_2.status_code == 401
+
+    response_3 = client.post("/api/auth/refresh", json={
+            "refresh_token":new_refresh_token
+        })
+    
+    assert response_3.status_code == 401
+

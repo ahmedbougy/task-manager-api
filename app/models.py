@@ -68,6 +68,9 @@ class RefreshToken(db.Model):
     
     user = db.relationship('User', backref=db.backref('refresh_tokens', lazy=True))
 
+    family_id = db.Column(db.String(36), nullable=False, index=True)
+    replaced_by_id = db.Column(db.Integer, db.ForeignKey('refresh_tokens.id'), nullable=True)
+
     def is_valid(self):
         now = datetime.now(timezone.utc)
         expires_at = self.expires_at

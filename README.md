@@ -11,7 +11,8 @@ REST API for task management with JWT authentication.
 - Refresh tokens for long-lived sessions.
 - Full CRUD for tasks.
 - Authorization: each user can only access their own tasks.
-- `pytest` test suite (28 tests).
+- `pytest` test suite (31 tests).
+- Refresh token rotation with reuse detection.
 
 ## Tech Stack
 - **Backend:** Flask, SQLAlchemy, Flask-JWT-Extended, Flask-Migrate
@@ -78,7 +79,7 @@ POST /api/auth/register
 ```text
 POST /api/auth/refresh
 {"refresh_token": "<refresh_token>"}
--> 200 {"access_token": "<new_access_token>"}
+-> 200 {"access_token": "<new_access_token>", "refresh_token": "<new_refresh_token>"}
 ```
 
 ### Tasks (JWT required)
@@ -92,7 +93,7 @@ POST /api/auth/refresh
 
 ## Tests
 ```bash
-python -m pytest -v  # 28 passed
+python -m pytest -v  # 31 passed
 ```
 
 ## Deployment

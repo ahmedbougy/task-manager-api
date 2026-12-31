@@ -8,18 +8,23 @@ import secrets
 import hashlib
 from datetime import datetime, timezone, timedelta
 
-def create_refresh_token(user_id):
+def create_refresh_token(user_id, family_id=None):
+
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+    if family_id is None :
+        family_id = secrets.token_urlsafe(16)
+
     refresh_token = RefreshToken(
         user_id=user_id,
         token_hash=token_hash,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=7)
+        expires_at=datetime.now(timezone.utc) + timedelta(days=7),
+        family_id=family_id
     )
 
     db.session.add(refresh_token)
     db.session.commit()
-    return raw_token
+    return raw_token, refresh_token
 
 auth_bp = Blueprint('auth',__name__, url_prefix='/api/auth')
 @auth_bp.route('/register', methods=['POST'])
@@ -61,10 +66,11 @@ def login():
         return jsonify({"error":"Invalid credentials"}), 401
 
     access_token = create_access_token(identity=str(user.id))
-    refresh_token = create_refresh_token(user.id)
+
+    raw_refresh, _ = create_refresh_token(user_id=user.id)
     return jsonify({
         "access_token": access_token,
-        "refresh_token": refresh_token,
+        "refresh_token": raw_refresh,
         "user": user.to_dict()
     }), 200
     
@@ -77,11 +83,30 @@ def refresh():
 
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
     refresh_token = RefreshToken.query.filter_by(token_hash=token_hash).first()
-    if not refresh_token or not refresh_token.is_valid():
+    if not refresh_token:
         return jsonify({"error":"Invalid or expired refresh token"}), 401
+    if refresh_token.revoked_at is not None:
+        RefreshToken.query.filter_by(family_id=refresh_token.family_id).update(
+            {"revoked_at": datetime.now(timezone.utc)}
+        )
+        db.session.commit()
+        return jsonify({"error": "Refresh token reuse detected"}), 401
+
+    if not refresh_token.is_valid():
+        return jsonify({"error":"Invalid or expired refresh token"}), 401
+    
+    # ✅ 3. إبطال القديم + إنشاء جديد (نفس العائلة)
+    refresh_token.revoked_at = datetime.now(timezone.utc)
+
+    new_raw, new_refresh = create_refresh_token(refresh_token.user_id, refresh_token.family_id)
+    refresh_token.replaced_by_id = new_refresh.id 
+    db.session.commit()
 
     access_token = create_access_token(identity=str(refresh_token.user_id))
-    return jsonify({"access_token": access_token}), 200
+    return jsonify({
+        "access_token": access_token,
+        "refresh_token": new_raw
+        }), 200
     
 @auth_bp.route("/logout", methods=['POST'])
 def logout():
